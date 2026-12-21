@@ -31,7 +31,7 @@ jobs:
           git clone --depth 1 https://github.com/felt/tippecanoe.git
           cd tippecanoe && make -j$(nproc) && sudo make install
 
-      - name: Run ETL adapters (USFS, BLM, USFWS, NPS & USGS) adapters (USFS, BLM, USFWS, NPS & USGS)        run: |
+      - name: Run ETL adapters (USFS, BLM, USFWS, NPS & USGS)
           mkdir -p etl/out site/tiles
           python etl/usfs_mvum.py
           python etl/blm_gtlf.py
