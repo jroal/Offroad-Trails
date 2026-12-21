@@ -22,7 +22,10 @@ def fetch_paginated_geojson(url: str, bbox: tuple[float, float, float, float]) -
     while True:
         params = {
             "where": "1=1",
-            "geometry": f"{xmin},{ymin},{xmax},{ymax}",
+            "geometry": json.dumps(
+                {"xmin": xmin, "ymin": ymin, "xmax": xmax, "ymax": ymax,
+                 "spatialReference": {"wkid": 4326}}
+            ),
             "geometryType": "esriGeometryEnvelope",
             "inSR": "4326",
             "spatialRel": "esriSpatialRelIntersects",
