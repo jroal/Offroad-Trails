@@ -8,8 +8,28 @@ OUT_FILE = Path("etl/out/blm_gtlf.geojson")
 
 # BLM National Ground Transportation Linear Features (/natl/ endpoint)
 BLM_GTLF_URL = (
-    "https://gis.blm.gov/arcgis/rest/services/transportation/BLM_Natl_GTLF/MapServer/0/query"
+    "https://gis.blm.gov/arcgis/rest/services/transportation/BLM_Natl_GTLF_Public_Display/MapServer/0/query"
 )
+
+
+def esri_features_to_geojson(data: dict) -> list[dict]:
+    """Convert ArcGIS JSON features (paths/x,y geometry) into GeoJSON features."""
+    features = []
+    for feat in data.get("features", []):
+        geom = feat.get("geometry") or {}
+        geojson_geom = None
+        if geom.get("paths"):
+            paths = geom["paths"]
+            if len(paths) == 1:
+                geojson_geom = {"type": "LineString", "coordinates": paths[0]}
+            else:
+                geojson_geom = {"type": "MultiLineString", "coordinates": paths}
+        elif "x" in geom and "y" in geom:
+            geojson_geom = {"type": "Point", "coordinates": [geom["x"], geom["y"]]}
+        features.append(
+            {"type": "Feature", "geometry": geojson_geom, "properties": feat.get("attributes") or {}}
+        )
+    return features
 
 
 def fetch_paginated_geojson(url: str, bbox: tuple[float, float, float, float]) -> list[dict]:
@@ -22,21 +42,26 @@ def fetch_paginated_geojson(url: str, bbox: tuple[float, float, float, float]) -
     while True:
         params = {
             "where": "1=1",
-            "geometry": f"{xmin},{ymin},{xmax},{ymax}",
+            "geometry": json.dumps(
+                {"xmin": xmin, "ymin": ymin, "xmax": xmax, "ymax": ymax,
+                 "spatialReference": {"wkid": 4326}}
+            ),
             "geometryType": "esriGeometryEnvelope",
             "inSR": "4326",
             "spatialRel": "esriSpatialRelIntersects",
             "outFields": "*",
             "outSR": "4326",
-            "f": "geojson",
+            "f": "json",
             "resultOffset": offset,
             "resultRecordCount": page_size,
         }
         resp = requests.get(url, params=params, timeout=60)
         resp.raise_for_status()
         data = resp.json()
+        if "error" in data:
+            raise RuntimeError(f"ArcGIS query error: {data['error']}")
 
-        batch = data.get("features", [])
+        batch = esri_features_to_geojson(data)
         if not batch:
             break
 

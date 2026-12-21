@@ -1,4 +1,5 @@
 import json
+import time
 from pathlib import Path
 import requests
 
@@ -9,6 +10,7 @@ OUT_FILE = Path("etl/out/osm_tracks.geojson")
 # Overpass API endpoints (primary + fallback if rate-limited)
 OVERPASS_URLS = [
     "https://overpass-api.de/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
 ]
 
@@ -30,17 +32,27 @@ out geom;
 """.strip()
 
 
-def fetch_overpass(query: str) -> list[dict]:
-    """Post query to Overpass API with fallback mirror."""
+OVERPASS_HEADERS = {
+    "User-Agent": "Offroad-Trails-ETL/1.0 (https://github.com/jroal/Offroad-Trails)",
+    "Accept": "application/json",
+}
+
+
+def fetch_overpass(query: str, attempts_per_url: int = 3) -> list[dict]:
+    """Post query to Overpass API, retrying with backoff and falling back to mirrors."""
     last_error = None
     for url in OVERPASS_URLS:
-        try:
-            resp = requests.post(url, data={"data": query}, timeout=150)
-            resp.raise_for_status()
-            return resp.json().get("elements", [])
-        except requests.RequestException as err:
-            print(f"Overpass endpoint failed ({url}): {err}")
-            last_error = err
+        for attempt in range(1, attempts_per_url + 1):
+            try:
+                resp = requests.post(
+                    url, data={"data": query}, headers=OVERPASS_HEADERS, timeout=150
+                )
+                resp.raise_for_status()
+                return resp.json().get("elements", [])
+            except requests.RequestException as err:
+                print(f"Overpass endpoint failed ({url}, attempt {attempt}): {err}")
+                last_error = err
+                time.sleep(10 * attempt)
     raise RuntimeError(f"All Overpass endpoints failed: {last_error}")
 
 
