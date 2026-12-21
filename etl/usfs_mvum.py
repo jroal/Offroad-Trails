@@ -145,7 +145,13 @@ def main() -> None:
     normalized = []
 
     print(f"Fetching USFS MVUM Roads for bbox {BBOX}...")
-    for feat in fetch_paginated_geojson(USFS_MVUM_ROADS_URL, BBOX):
+    roads_raw = fetch_paginated_geojson(USFS_MVUM_ROADS_URL, BBOX)
+    print(f"DEBUG roads raw={len(roads_raw)}")
+    if roads_raw:
+        print(f"DEBUG road keys={sorted((roads_raw[0].get('properties') or {}).keys())}")
+        print(f"DEBUG road sample props={roads_raw[0].get('properties')}")
+        print(f"DEBUG road symbols={__import__('collections').Counter(str((f.get('properties') or {}).get('SYMBOL')) for f in roads_raw).most_common(20)}")
+    for feat in roads_raw:
         tier = classify_usfs_road(feat.get("properties") or {})
         if tier and feat.get("geometry"):
             normalized.append(normalize_feature(feat, tier, "Road"))
