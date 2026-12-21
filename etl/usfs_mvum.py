@@ -1,0 +1,140 @@
+import json
+from pathlib import Path
+import requests
+
+# Southern Nevada / SW Utah test bounding box (WGS84: xmin, ymin, xmax, ymax)
+BBOX = (-115.8, 35.8, -113.0, 37.4)
+OUT_FILE = Path("etl/out/usfs_mvum.geojson")
+
+# USFS EDW MVUM ArcGIS REST MapServer endpoints
+USFS_MVUM_ROADS_URL = (
+    "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_MVUM_01/MapServer/0/query"
+)
+USFS_MVUM_TRAILS_URL = (
+    "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_MVUM_01/MapServer/1/query"
+)
+
+
+def fetch_paginated_geojson(url: str, bbox: tuple[float, float, float, float]) -> list[dict]:
+    """Fetch all features within a WGS84 bounding box using resultOffset pagination."""
+    xmin, ymin, xmax, ymax = bbox
+    features = []
+    offset = 0
+    page_size = 1000
+
+    while True:
+        params = {
+            "where": "1=1",
+            "geometry": f"{xmin},{ymin},{xmax},{ymax}",
+            "geometryType": "esriGeometryEnvelope",
+            "inSR": "4326",
+            "spatialRel": "esriSpatialRelIntersects",
+            "outFields": "*",
+            "outSR": "4326",
+            "f": "geojson",
+            "resultOffset": offset,
+            "resultRecordCount": page_size,
+        }
+        resp = requests.get(url, params=params, timeout=60)
+        resp.raise_for_status()
+        data = resp.json()
+
+        batch = data.get("features", [])
+        if not batch:
+            break
+
+        features.extend(batch)
+        if len(batch) < page_size:
+            break
+        offset += page_size
+
+    return features
+
+
+def classify_usfs_road(props: dict) -> str | None:
+    """Map USFS MVUM Road SYMBOL / attributes into canonical vehicle_tier."""
+    symbol = props.get("SYMBOL")
+    # Standard USFS MVUM Road symbols:
+    # 1, 2, 11 = Open to highway-legal vehicles only
+    # 3, 4, 12 = Open to all vehicles (highway-legal & OHV)
+    if symbol in (1, 2, 11, "1", "2", "11"):
+        return "highway_legal"
+    if symbol in (3, 4, 12, "3", "4", "12"):
+        return "all_vehicles"
+
+    # Text fallback if SYMBOL is missing
+    desc = str(props.get("SYMBOL_NAME") or props.get("VEHICLE_TYPE") or "").lower()
+    if "highway legal" in desc or "highway-legal" in desc:
+        return "highway_legal"
+    if "all vehicle" in desc:
+        return "all_vehicles"
+    return None
+
+
+def classify_usfs_trail(props: dict) -> str | None:
+    """Map USFS MVUM Trail attributes into canonical vehicle_tier."""
+    # Check common EDW MVUM Trail boolean/text fields
+    moto = str(props.get("MOTORCYCLE") or "").lower()
+    atv = str(props.get("ATV") or "").lower()
+    four_wd = str(props.get("FOURWD_GT50") or "").lower()
+    desc = str(props.get("SYMBOL_NAME") or props.get("TRAIL_CLASS") or "").lower()
+
+    if four_wd in ("open", "yes", "y", "true") or "all vehicle" in desc or "high clearance" in desc:
+        return "all_vehicles"
+    if atv in ("open", "yes", "y", "true") or "50 inches" in desc or "<=50" in desc:
+        return "atv_50"
+    if moto in ("open", "yes", "y", "true") or "motorcycle" in desc:
+        return "motorcycle"
+    return None
+
+
+def normalize_feature(feature: dict, tier: str, route_kind: str) -> dict:
+    props = feature.get("properties") or {}
+    name = (
+        props.get("NAME")
+        or props.get("ID")
+        or props.get("ROUTE_ID")
+        or f"USFS {route_kind}"
+    )
+    season = (
+        props.get("SEASONAL")
+        or props.get("OPER_MAINT_LEVEL")
+        or props.get("OPEN_DATES")
+        or "Check MVUM"
+    )
+    return {
+        "type": "Feature",
+        "geometry": feature["geometry"],
+        "properties": {
+            "OBJECTID": props.get("OBJECTID") or props.get("FID"),
+            "name": str(name).strip(),
+            "source": "usfs_mvum",
+            "vehicle_tier": tier,
+            "season_open": str(season).strip(),
+        },
+    }
+
+
+def main() -> None:
+    OUT_FILE.parent.mkdir(parents=True, exist_ok=True)
+    normalized = []
+
+    print(f"Fetching USFS MVUM Roads for bbox {BBOX}...")
+    for feat in fetch_paginated_geojson(USFS_MVUM_ROADS_URL, BBOX):
+        tier = classify_usfs_road(feat.get("properties") or {})
+        if tier and feat.get("geometry"):
+            normalized.append(normalize_feature(feat, tier, "Road"))
+
+    print(f"Fetching USFS MVUM Trails for bbox {BBOX}...")
+    for feat in fetch_paginated_geojson(USFS_MVUM_TRAILS_URL, BBOX):
+        tier = classify_usfs_trail(feat.get("properties") or {})
+        if tier and feat.get("geometry"):
+            normalized.append(normalize_feature(feat, tier, "Trail"))
+
+    collection = {"type": "FeatureCollection", "features": normalized}
+    OUT_FILE.write_text(json.dumps(collection), encoding="utf-8")
+    print(f"Saved {len(normalized)} USFS features to {OUT_FILE}")
+
+
+if __name__ == "__main__":
+    main()
