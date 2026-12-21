@@ -21,6 +21,16 @@
       "attribution": "Bureau of Land Management"
     },
     {
+      "id": "usfws_routes",
+      "label": "USFWS Refuge Roads & Trails",
+      "url": "./tiles/usfws_routes.pmtiles",
+      "sourceLayer": "routes",
+      "enabled": true,
+      "restEndpoint": null,
+      "idField": "OBJECTID",
+      "attribution": "U.S. Fish and Wildlife Service"
+    },
+    {
       "id": "osm_tracks",
       "label": "OSM Motorized Tracks (Unverified)",
       "url": "./tiles/osm_tracks.pmtiles",

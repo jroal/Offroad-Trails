@@ -31,17 +31,19 @@ jobs:
           git clone --depth 1 https://github.com/felt/tippecanoe.git
           cd tippecanoe && make -j$(nproc) && sudo make install
 
-      - name: Run ETL adapters (USFS & BLM)
+      - name: Run ETL adapters (USFS, BLM & USFWS)
         run: |
           mkdir -p etl/out site/tiles
           python etl/usfs_mvum.py
           python etl/blm_gtlf.py
+          python etl/usfws_routes.py
           python etl/osm_tracks.py
 
       - name: Compile PMTiles
         run: |
           tippecanoe -o site/tiles/usfs_mvum.pmtiles -l routes --preserve-input-order -Z4 -z14 --force etl/out/usfs_mvum.geojson
           tippecanoe -o site/tiles/blm_gtlf.pmtiles -l routes --preserve-input-order -Z4 -z14 --force etl/out/blm_gtlf.geojson
+          tippecanoe -o site/tiles/usfws_routes.pmtiles -l routes --preserve-input-order -Z4 -z14 --force etl/out/usfws_routes.geojson
           tippecanoe -o site/tiles/osm_tracks.pmtiles -l routes --preserve-input-order -Z6 -z14 --force etl/out/osm_tracks.geojson
 
       - name: Stage static site files
