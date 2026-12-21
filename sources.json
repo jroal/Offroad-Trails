@@ -3,7 +3,7 @@
     {
       "id": "usfs_mvum",
       "label": "USFS MVUM (Roads & Trails)",
-      "url": "https://your-host.example/tiles/usfs_mvum.pmtiles",
+      "url": "./tiles/usfs_mvum.pmtiles",
       "sourceLayer": "routes",
       "enabled": true,
       "restEndpoint": "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_MVUM_01/MapServer/0",
@@ -13,7 +13,7 @@
     {
       "id": "blm_gtlf",
       "label": "BLM Travel Management (GTLF)",
-      "url": "https://your-host.example/tiles/blm_gtlf.pmtiles",
+      "url": "./tiles/blm_gtlf.pmtiles",
       "sourceLayer": "routes",
       "enabled": true,
       "restEndpoint": "https://gis.blm.gov/natl/rest/services/transportation/BLM_Natl_GTLF/MapServer/0",
@@ -23,7 +23,7 @@
     {
       "id": "osm_tracks",
       "label": "OSM Motorized Tracks (Unverified)",
-      "url": "https://your-host.example/tiles/osm_tracks.pmtiles",
+      "url": "./tiles/osm_tracks.pmtiles",
       "sourceLayer": "routes",
       "enabled": false,
       "restEndpoint": null,
