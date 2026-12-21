@@ -3,6 +3,8 @@ from pathlib import Path
 import re
 import requests
 
+from http_retry import get_with_retry
+
 # Southern Nevada / SW Utah test bounding box (WGS84: xmin, ymin, xmax, ymax)
 BBOX = (-118.7, 33.3, -111.6, 39.1)
 OUT_FILE = Path("etl/out/usfws_routes.geojson")
@@ -60,7 +62,7 @@ def fetch_paginated_geojson(url: str, bbox: tuple[float, float, float, float]) -
             "resultOffset": offset,
             "resultRecordCount": page_size,
         }
-        resp = requests.get(url, params=params, timeout=60)
+        resp = get_with_retry(url, params=params, timeout=60)
         resp.raise_for_status()
         data = resp.json()
         if "error" in data:
