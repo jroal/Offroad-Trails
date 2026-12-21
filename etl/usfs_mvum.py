@@ -38,6 +38,8 @@ def fetch_paginated_geojson(url: str, bbox: tuple[float, float, float, float]) -
         resp = requests.get(url, params=params, timeout=60)
         resp.raise_for_status()
         data = resp.json()
+        if "error" in data:
+            raise RuntimeError(f"ArcGIS query error: {data['error']}")
 
         batch = data.get("features", [])
         if not batch:
