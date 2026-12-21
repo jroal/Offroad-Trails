@@ -74,6 +74,19 @@ map.on('load', () => {
     map.addLayer(layer);
   }
 
+  // Satellite raster goes under the base style's labels; route layers already sit above it
+  const baseStyleLayers = map.getStyle().layers;
+  basemapLayerIds = baseStyleLayers.filter(l => l.type !== 'symbol').map(l => l.id);
+  const firstSymbolId = baseStyleLayers.find(l => l.type === 'symbol')?.id;
+  map.addSource('satellite', {
+    type: 'raster',
+    tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+    tileSize: 256,
+    maxzoom: 19,
+    attribution: 'Imagery © Esri, Maxar, Earthstar Geographics'
+  });
+  map.addLayer({ id: 'satellite', type: 'raster', source: 'satellite', layout: { visibility: 'none' } }, firstSymbolId);
+
   // Highlight overlay for multi-selected trails
   map.addSource('selected-highlight', {
     type: 'geojson',
@@ -109,7 +122,27 @@ function syncVisibility() {
   }
 }
 
+let basemapLayerIds = [];
+
+function setBasemap(mode) {
+  const satellite = mode === 'satellite';
+  map.setLayoutProperty('satellite', 'visibility', satellite ? 'visible' : 'none');
+  for (const id of basemapLayerIds) {
+    map.setLayoutProperty(id, 'visibility', satellite ? 'none' : 'visible');
+  }
+}
+
 function buildFilterUI() {
+  const basemapEl = document.getElementById('basemap-filters');
+  for (const [mode, label] of [['street', 'Street'], ['satellite', 'Satellite']]) {
+    const lbl = document.createElement('label');
+    lbl.innerHTML = `
+      <input type="radio" name="basemap" value="${mode}" ${mode === 'street' ? 'checked' : ''} />
+      <span>${label}</span>`;
+    lbl.querySelector('input').addEventListener('change', () => setBasemap(mode));
+    basemapEl.appendChild(lbl);
+  }
+
   const tierEl = document.getElementById('tier-filters');
   for (const tier of config.tiers) {
     const lbl = document.createElement('label');
