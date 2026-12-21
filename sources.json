@@ -31,6 +31,16 @@
       "attribution": "U.S. Fish and Wildlife Service"
     },
     {
+      "id": "nps_routes",
+      "label": "NPS Park Roads & Trails",
+      "url": "./tiles/nps_routes.pmtiles",
+      "sourceLayer": "routes",
+      "enabled": true,
+      "restEndpoint": null,
+      "idField": "OBJECTID",
+      "attribution": "National Park Service"
+    },
+    {
       "id": "osm_tracks",
       "label": "OSM Motorized Tracks (Unverified)",
       "url": "./tiles/osm_tracks.pmtiles",
