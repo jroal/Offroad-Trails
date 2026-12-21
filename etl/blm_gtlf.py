@@ -12,6 +12,26 @@ BLM_GTLF_URL = (
 )
 
 
+def esri_features_to_geojson(data: dict) -> list[dict]:
+    """Convert ArcGIS JSON features (paths/x,y geometry) into GeoJSON features."""
+    features = []
+    for feat in data.get("features", []):
+        geom = feat.get("geometry") or {}
+        geojson_geom = None
+        if geom.get("paths"):
+            paths = geom["paths"]
+            if len(paths) == 1:
+                geojson_geom = {"type": "LineString", "coordinates": paths[0]}
+            else:
+                geojson_geom = {"type": "MultiLineString", "coordinates": paths}
+        elif "x" in geom and "y" in geom:
+            geojson_geom = {"type": "Point", "coordinates": [geom["x"], geom["y"]]}
+        features.append(
+            {"type": "Feature", "geometry": geojson_geom, "properties": feat.get("attributes") or {}}
+        )
+    return features
+
+
 def fetch_paginated_geojson(url: str, bbox: tuple[float, float, float, float]) -> list[dict]:
     """Fetch all features within a WGS84 bounding box using resultOffset pagination."""
     xmin, ymin, xmax, ymax = bbox
@@ -31,7 +51,7 @@ def fetch_paginated_geojson(url: str, bbox: tuple[float, float, float, float]) -
             "spatialRel": "esriSpatialRelIntersects",
             "outFields": "*",
             "outSR": "4326",
-            "f": "geojson",
+            "f": "json",
             "resultOffset": offset,
             "resultRecordCount": page_size,
         }
@@ -41,7 +61,7 @@ def fetch_paginated_geojson(url: str, bbox: tuple[float, float, float, float]) -
         if "error" in data:
             raise RuntimeError(f"ArcGIS query error: {data['error']}")
 
-        batch = data.get("features", [])
+        batch = esri_features_to_geojson(data)
         if not batch:
             break
 
