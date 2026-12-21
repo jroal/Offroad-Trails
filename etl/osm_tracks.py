@@ -4,7 +4,7 @@ from pathlib import Path
 import requests
 
 # Southern Nevada / SW Utah test bounding box (WGS84: xmin, ymin, xmax, ymax)
-BBOX = (-115.8, 35.8, -113.0, 37.4)
+BBOX = (-118.7, 33.3, -111.6, 39.1)
 OUT_FILE = Path("etl/out/osm_tracks.geojson")
 
 # Overpass API endpoints (primary + fallback if rate-limited)
@@ -20,7 +20,7 @@ def build_overpass_query(bbox: tuple[float, float, float, float]) -> str:
     xmin, ymin, xmax, ymax = bbox
     s, w, n, e = ymin, xmin, ymax, xmax
     return f"""
-[out:json][timeout:120];
+[out:json][timeout:600];
 (
   way["highway"="track"]({s},{w},{n},{e});
   way["highway"="path"]["motorcycle"~"yes|designated|permissive"]({s},{w},{n},{e});
@@ -45,7 +45,7 @@ def fetch_overpass(query: str, attempts_per_url: int = 4) -> list[dict]:
         for attempt in range(1, attempts_per_url + 1):
             try:
                 resp = requests.post(
-                    url, data={"data": query}, headers=OVERPASS_HEADERS, timeout=150
+                    url, data={"data": query}, headers=OVERPASS_HEADERS, timeout=700
                 )
                 resp.raise_for_status()
                 return resp.json().get("elements", [])

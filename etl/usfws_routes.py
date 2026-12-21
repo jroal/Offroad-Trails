@@ -4,7 +4,7 @@ import re
 import requests
 
 # Southern Nevada / SW Utah test bounding box (WGS84: xmin, ymin, xmax, ymax)
-BBOX = (-115.8, 35.8, -113.0, 37.4)
+BBOX = (-118.7, 33.3, -111.6, 39.1)
 OUT_FILE = Path("etl/out/usfws_routes.geojson")
 
 # USFWS FWS Roads - Public View (public/administrative road segments, layer 0)
