@@ -1,0 +1,65 @@
+name: Build PMTiles & Deploy Pages
+
+on:
+  workflow_dispatch: # Lets you click "Run workflow" manually in the Actions tab
+  schedule:
+    - cron: '0 6 1 * *' # Runs 1st of every month at 06:00 UTC
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python GIS dependencies
+        run: pip install requests geopandas pyogrio
+
+      - name: Install Tippecanoe
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libsqlite3-dev zlib1g-dev
+          git clone --depth 1 https://github.com/felt/tippecanoe.git
+          cd tippecanoe && make -j$(nproc) && sudo make install
+
+      - name: Run ETL adapters (USFS & BLM)
+        run: |
+          mkdir -p etl/out site/tiles
+          python etl/usfs_mvum.py
+          python etl/blm_gtlf.py
+          python etl/osm_tracks.py
+
+      - name: Compile PMTiles
+        run: |
+          tippecanoe -o site/tiles/usfs_mvum.pmtiles -l routes --preserve-input-order -Z4 -z14 --force etl/out/usfs_mvum.geojson
+          tippecanoe -o site/tiles/blm_gtlf.pmtiles -l routes --preserve-input-order -Z4 -z14 --force etl/out/blm_gtlf.geojson
+          tippecanoe -o site/tiles/osm_tracks.pmtiles -l routes --preserve-input-order -Z6 -z14 --force etl/out/osm_tracks.geojson
+
+      - name: Stage static site files
+        run: |
+          cp index.html app.js sources.json site/
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
