@@ -7,9 +7,9 @@ import requests
 BBOX = (-118.7, 33.3, -111.6, 39.1)
 OUT_FILE = Path("etl/out/nps_routes.geojson")
 
-# NPS Public Roads (Roads layer, layer 0)
+# NPS Public Roads (Geographic, layer 0)
 NPS_ROADS_URLS = [
-    "https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Roads/FeatureServer/0/query",
+    "https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets/NPS_Public_Roads_Geographic/FeatureServer/0/query",
 ]
 # NPS Public Trails: primary, then alternate service if the primary fails
 NPS_TRAILS_URLS = [
