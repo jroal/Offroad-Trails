@@ -38,7 +38,7 @@ OVERPASS_HEADERS = {
 }
 
 
-def fetch_overpass(query: str, attempts_per_url: int = 3) -> list[dict]:
+def fetch_overpass(query: str, attempts_per_url: int = 4) -> list[dict]:
     """Post query to Overpass API, retrying with backoff and falling back to mirrors."""
     last_error = None
     for url in OVERPASS_URLS:
@@ -49,10 +49,10 @@ def fetch_overpass(query: str, attempts_per_url: int = 3) -> list[dict]:
                 )
                 resp.raise_for_status()
                 return resp.json().get("elements", [])
-            except requests.RequestException as err:
+            except (requests.RequestException, ValueError) as err:
                 print(f"Overpass endpoint failed ({url}, attempt {attempt}): {err}")
                 last_error = err
-                time.sleep(10 * attempt)
+                time.sleep(15 * attempt)
     raise RuntimeError(f"All Overpass endpoints failed: {last_error}")
 
 
