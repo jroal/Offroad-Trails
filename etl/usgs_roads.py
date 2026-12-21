@@ -11,10 +11,10 @@ OUT_FILE = Path("etl/out/usgs_roads.geojson")
 
 # USGS The National Map - Transportation (MapServer)
 USGS_TRANSPORT_URL = "https://carto.nationalmap.gov/arcgis/rest/services/transportation/MapServer"
-# Road layers: 3 Interstate, 4 US Route, 5 State Route, 7 Local Road
-USGS_ROAD_LAYER_IDS = [3, 4, 5, 7]
-# Layer 8: Trails (recreational trails incl. National Scenic Trails)
-USGS_TRAIL_LAYER_IDS = [8]
+# Road layers: 3 Interstate, 4 US Route, 5 State Route, 31 Local Connecting Roads, 35 4WD Roads
+USGS_ROAD_LAYER_IDS = [3, 4, 5, 31, 35]
+# Layer 37: Trails
+USGS_TRAIL_LAYER_IDS = [37]
 
 
 def esri_features_to_geojson(data: dict) -> list[dict]:
