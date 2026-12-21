@@ -13,7 +13,7 @@ USFWS_ROADS_URL = (
 )
 # USFWS FWS HQ Trail Segments (Public View)
 USFWS_TRAILS_URL = (
-    "https://services.arcgis.com/QVENGdaPbd4LUkLV/ArcGIS/rest/services/FWS_HQ_Trails_Cycle_3_Public_View/FeatureServer/0/query"
+    "https://services.arcgis.com/QVENGdaPbd4LUkLV/arcgis/rest/services/FWS_HQ_Trails_Cycle_3_Public_View/FeatureServer/1/query"
 )
 
 
