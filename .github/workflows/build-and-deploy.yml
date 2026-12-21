@@ -33,6 +33,7 @@ jobs:
 
       - name: Run ETL adapters (USFS, BLM, USFWS, NPS & USGS)
         run: |
+          mkdir -p etl/out site/tiles
           python etl/usfs_mvum.py
           python etl/blm_gtlf.py
           python etl/usfws_routes.py
