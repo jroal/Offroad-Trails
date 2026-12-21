@@ -101,6 +101,16 @@ function buildFilterUI() {
   }
 }
 
+// Helper: map source IDs to clean filename prefixes (scales to new sources automatically)
+function getSourcePrefix(srcId) {
+  const prefixes = {
+    usfs_mvum: 'USFS',
+    blm_gtlf: 'BLM',
+    osm_tracks: 'OSM'
+  };
+  return prefixes[srcId] || srcId.split('_')[0].toUpperCase();
+}
+
 // 5. Click-to-inspect & download full-precision GPX
 function bindClickHandlers() {
   const interactiveLayerIds = styleLayers.map(l => l.id);
@@ -121,13 +131,22 @@ function bindClickHandlers() {
     const props = feature.properties || {};
     const trailName = props.name || `${srcCfg.label} Route`;
     const season = props.season_open || 'Check agency status';
+    const isUnverifiedOsm = srcId === 'osm_tracks';
+
+    const osmWarningHtml = isUnverifiedOsm
+      ? `<div style="margin:6px 0;padding:6px 8px;background:#fef3c7;border-left:3px solid #d97706;color:#92400e;font-size:11px;line-height:1.35;">
+           <strong>Unverified OSM Track:</strong> Crowd-sourced data. Confirm legal motorized access on official USFS/BLM maps before riding.
+         </div>`
+      : '';
 
     const container = document.createElement('div');
+    container.style.maxWidth = '240px';
     container.innerHTML = `
       <strong>${trailName}</strong><br/>
       <small>Source: ${srcCfg.label}</small><br/>
       <small>Tier: <code>${tierId}</code></small><br/>
       <small>Season: ${season}</small>
+      ${osmWarningHtml}
       <button class="gpx-btn">Download GPX</button>
     `;
 
@@ -150,6 +169,13 @@ function bindClickHandlers() {
         }
       }
 
+      const prefix = getSourcePrefix(srcId);
+      const safeName = trailName
+        .replace(new RegExp(`^${prefix}_`, 'i'), '')
+        .replace(/[^a-z0-9_-]/gi, '_')
+        .replace(/_+/g, '_')
+        .replace(/^_|_$/g, '');
+
       const gpxString = togpx(geojsonToExport, {
         creator: 'Off-Road Trail Aggregator',
         featureTitle: (p) => p.name || trailName
@@ -158,7 +184,7 @@ function bindClickHandlers() {
       const blob = new Blob([gpxString], { type: 'application/gpx+xml' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `${trailName.replace(/[^a-z0-9_-]/gi, '_')}.gpx`;
+      a.download = `${prefix}_${safeName}.gpx`;
       a.click();
       URL.revokeObjectURL(a.href);
     });
@@ -168,4 +194,5 @@ function bindClickHandlers() {
       .setDOMContent(container)
       .addTo(map);
   });
+}
 }
