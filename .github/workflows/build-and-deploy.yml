@@ -32,7 +32,7 @@ jobs:
           cd tippecanoe && make -j$(nproc) && sudo make install
 
       - name: Run ETL adapters (USFS, BLM, USFWS, NPS & USGS)
-          mkdir -p etl/out site/tiles
+        run: |
           python etl/usfs_mvum.py
           python etl/blm_gtlf.py
           python etl/usfws_routes.py
