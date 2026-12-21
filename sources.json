@@ -41,6 +41,16 @@
       "attribution": "National Park Service"
     },
     {
+      "id": "usgs_roads",
+      "label": "USGS National Map Roads & Trails",
+      "url": "./tiles/usgs_roads.pmtiles",
+      "sourceLayer": "routes",
+      "enabled": true,
+      "restEndpoint": null,
+      "idField": "OBJECTID",
+      "attribution": "USGS The National Map"
+    },
+    {
       "id": "osm_tracks",
       "label": "OSM Motorized Tracks (Unverified)",
       "url": "./tiles/osm_tracks.pmtiles",
