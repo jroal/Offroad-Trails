@@ -1,0 +1,40 @@
+{
+  "sources": [
+    {
+      "id": "usfs_mvum",
+      "label": "USFS MVUM (Roads & Trails)",
+      "url": "https://your-host.example/tiles/usfs_mvum.pmtiles",
+      "sourceLayer": "routes",
+      "enabled": true,
+      "restEndpoint": "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_MVUM_01/MapServer/0",
+      "idField": "OBJECTID",
+      "attribution": "USDA Forest Service"
+    },
+    {
+      "id": "blm_gtlf",
+      "label": "BLM Travel Management (GTLF)",
+      "url": "https://your-host.example/tiles/blm_gtlf.pmtiles",
+      "sourceLayer": "routes",
+      "enabled": true,
+      "restEndpoint": "https://gis.blm.gov/natl/rest/services/transportation/BLM_Natl_GTLF/MapServer/0",
+      "idField": "OBJECTID",
+      "attribution": "Bureau of Land Management"
+    },
+    {
+      "id": "osm_tracks",
+      "label": "OSM Motorized Tracks (Unverified)",
+      "url": "https://your-host.example/tiles/osm_tracks.pmtiles",
+      "sourceLayer": "routes",
+      "enabled": false,
+      "restEndpoint": null,
+      "idField": "osm_id",
+      "attribution": "© OpenStreetMap contributors"
+    }
+  ],
+  "tiers": [
+    { "id": "highway_legal", "label": "Highway-Legal Only (Plated)", "color": "#2563eb", "dash": [] },
+    { "id": "all_vehicles",  "label": "All Vehicles (4x4 / SxS / OHV)", "color": "#16a34a", "dash": [] },
+    { "id": "atv_50",        "label": "ATV / ≤50\" Wide", "color": "#ea580c", "dash": [3, 2] },
+    { "id": "motorcycle",    "label": "Motorcycle Singletrack", "color": "#dc2626", "dash": [1, 1.5] }
+  ]
+}
