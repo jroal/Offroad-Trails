@@ -33,6 +33,16 @@
     <div id="tier-filters"></div>
     <h4>Data Sources</h4>
     <div id="source-filters"></div>
+    <h4>Selected Trails (<span id="sel-count">0</span>)</h4>
+<div id="selected-list" style="max-height:110px;overflow-y:auto;font-size:11px;color:#334155;margin-bottom:6px;">
+  <em>Click trails to add them to your export.</em>
+</div>
+<button id="export-combined-btn" class="gpx-btn" disabled style="opacity:0.5;cursor:not-allowed;">
+  Download Combined GPX
+</button>
+<button id="clear-sel-btn" class="gpx-btn" style="background:#64748b;margin-top:4px;">
+  Clear Selection
+</button>
   </div>
 
   <!-- PMTiles + GeoJSON->GPX utilities -->
