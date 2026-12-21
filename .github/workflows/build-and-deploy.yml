@@ -39,8 +39,10 @@ jobs:
           import nps_routes as n
           feats = n.fetch_with_fallback(n.NPS_TRAILS_URLS, n.BBOX)
           print('raw trails', len(feats))
-          keys = collections.Counter(k for f in feats for k in (f['properties'] or {}))
-          print('keys', dict(keys))
+          for fld in ['TRLUSE', 'TRLTYPE', 'TRLSURFACE', 'TRLCLASS', 'UNITNAME', 'TRLSTATUS', 'OPENTOPUBLIC']:
+              print(fld, collections.Counter(str(f['properties'].get(fld)) for f in feats).most_common(12))
+          print('unit has mojave', [(f['properties'].get('TRLNAME'), f['properties'].get('UNITNAME')) for f in feats if 'mojave' in str(f['properties'].get('UNITNAME','')).lower()][:20])
+          print('classified', collections.Counter(str(n.classify_nps_trail(f['properties'])) for f in feats))
           def pts(x, out):
               if isinstance(x, list) and x and isinstance(x[0], (int, float)):
                   out.append(x)
