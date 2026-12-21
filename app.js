@@ -8,6 +8,24 @@ const config = await fetch('./sources.json').then(r => r.json());
 const activeTiers = new Set(config.tiers.map(t => t.id));
 const activeSources = new Set(config.sources.filter(s => s.enabled).map(s => s.id));
 
+// Track selected trails: key -> { key, srcId, tierId, srcCfg, trailName, feature }
+const selectedTrails = new Map();
+
+// Helper: map source IDs to clean filename prefixes
+function getSourcePrefix(srcId) {
+  const prefixes = {
+    usfs_mvum: 'USFS',
+    blm_gtlf: 'BLM',
+    osm_tracks: 'OSM'
+  };
+  return prefixes[srcId] || srcId.split('_')[0].toUpperCase();
+}
+
+function getFeatureKey(srcId, srcCfg, feature, fallbackName) {
+  const rawId = feature.properties?.[srcCfg.idField] ?? fallbackName;
+  return `${srcId}::${rawId}`;
+}
+
 // 2. Build dynamic MapLibre style sources & line layers
 const styleSources = {};
 const styleLayers = [];
@@ -40,7 +58,7 @@ for (const src of config.sources) {
   }
 }
 
-// 3. Initialize map over OpenFreeMap Liberty basemap + our overlay layers
+// 3. Initialize map
 const map = new maplibregl.Map({
   container: 'map',
   style: 'https://tiles.openfreemap.org/styles/liberty',
@@ -55,11 +73,30 @@ map.on('load', () => {
   for (const layer of styleLayers) {
     map.addLayer(layer);
   }
+
+  // Highlight overlay for multi-selected trails
+  map.addSource('selected-highlight', {
+    type: 'geojson',
+    data: { type: 'FeatureCollection', features: [] }
+  });
+  map.addLayer({
+    id: 'selected-highlight-line',
+    type: 'line',
+    source: 'selected-highlight',
+    layout: { 'line-join': 'round', 'line-cap': 'round' },
+    paint: {
+      'line-color': '#06b6d4',
+      'line-width': ['interpolate', ['linear'], ['zoom'], 6, 3.5, 12, 6, 15, 8],
+      'line-opacity': 0.85
+    }
+  });
+
   buildFilterUI();
+  bindSelectionControls();
   bindClickHandlers();
 });
 
-// 4. Sync layer visibility whenever checkboxes change
+// 4. Sync layer visibility
 function syncVisibility() {
   for (const src of config.sources) {
     for (const tier of config.tiers) {
@@ -101,17 +138,133 @@ function buildFilterUI() {
   }
 }
 
-// Helper: map source IDs to clean filename prefixes (scales to new sources automatically)
-function getSourcePrefix(srcId) {
-  const prefixes = {
-    usfs_mvum: 'USFS',
-    blm_gtlf: 'BLM',
-    osm_tracks: 'OSM'
-  };
-  return prefixes[srcId] || srcId.split('_')[0].toUpperCase();
+// 5. Fetch full unclipped geometry from ArcGIS REST when available
+async function resolveFullFeatures(entry) {
+  const { srcCfg, feature, srcId, trailName } = entry;
+  const props = feature.properties || {};
+  const prefix = getSourcePrefix(srcId);
+  const labeledName = `${prefix}: ${trailName}`;
+
+  if (srcCfg.restEndpoint && props[srcCfg.idField] != null) {
+    const queryUrl =
+      `${srcCfg.restEndpoint}/query?where=${encodeURIComponent(`${srcCfg.idField}=${props[srcCfg.idField]}`)}` +
+      `&outFields=*&outSR=4326&f=geojson`;
+    try {
+      const resp = await fetch(queryUrl);
+      if (resp.ok) {
+        const fullData = await resp.json();
+        if (fullData.features?.length) {
+          return fullData.features.map(f => ({
+            ...f,
+            properties: { ...(f.properties || {}), name: labeledName }
+          }));
+        }
+      }
+    } catch {
+      console.warn(`REST fetch failed for ${trailName}; using vector-tile geometry.`);
+    }
+  }
+
+  return [{
+    type: 'Feature',
+    geometry: feature.geometry,
+    properties: { ...(feature.properties || {}), name: labeledName }
+  }];
 }
 
-// 5. Click-to-inspect & download full-precision GPX
+function downloadGpxFromFeatures(features, filename) {
+  const gpxString = togpx(
+    { type: 'FeatureCollection', features },
+    {
+      creator: 'Off-Road Trail Aggregator',
+      featureTitle: (p) => p.name || 'Off-Road Route'
+    }
+  );
+  const blob = new Blob([gpxString], { type: 'application/gpx+xml' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+// 6. Sync highlight layer + panel selection list
+function updateSelectionUI() {
+  const countEl = document.getElementById('sel-count');
+  const listEl = document.getElementById('selected-list');
+  const exportBtn = document.getElementById('export-combined-btn');
+
+  countEl.textContent = selectedTrails.size;
+
+  const highlightFeatures = Array.from(selectedTrails.values()).map(e => ({
+    type: 'Feature',
+    geometry: e.feature.geometry,
+    properties: {}
+  }));
+  const src = map.getSource('selected-highlight');
+  if (src) {
+    src.setData({ type: 'FeatureCollection', features: highlightFeatures });
+  }
+
+  if (selectedTrails.size === 0) {
+    listEl.innerHTML = '<em>Click trails to add them to your export.</em>';
+    exportBtn.disabled = true;
+    exportBtn.style.opacity = '0.5';
+    exportBtn.style.cursor = 'not-allowed';
+    return;
+  }
+
+  exportBtn.disabled = false;
+  exportBtn.style.opacity = '1';
+  exportBtn.style.cursor = 'pointer';
+  listEl.innerHTML = '';
+
+  for (const [key, entry] of selectedTrails.entries()) {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:2px 0;border-bottom:1px solid #e2e8f0;';
+    const prefix = getSourcePrefix(entry.srcId);
+    row.innerHTML = `
+      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px;" title="${prefix}: ${entry.trailName}">
+        <strong>${prefix}</strong> ${entry.trailName}
+      </span>
+      <button data-key="${key}" style="border:none;background:none;color:#dc2626;cursor:pointer;font-weight:bold;padding:0 4px;" title="Remove">×</button>
+    `;
+    row.querySelector('button').addEventListener('click', () => {
+      selectedTrails.delete(key);
+      updateSelectionUI();
+    });
+    listEl.appendChild(row);
+  }
+}
+
+function bindSelectionControls() {
+  document.getElementById('clear-sel-btn').addEventListener('click', () => {
+    selectedTrails.clear();
+    updateSelectionUI();
+  });
+
+  document.getElementById('export-combined-btn').addEventListener('click', async () => {
+    if (selectedTrails.size === 0) return;
+    const btn = document.getElementById('export-combined-btn');
+    const origText = btn.textContent;
+    btn.textContent = 'Building GPX...';
+    btn.disabled = true;
+
+    const allFeatures = [];
+    for (const entry of selectedTrails.values()) {
+      const resolved = await resolveFullFeatures(entry);
+      allFeatures.push(...resolved);
+    }
+
+    const stamp = new Date().toISOString().slice(0, 10);
+    downloadGpxFromFeatures(allFeatures, `Combined_Offroad_${selectedTrails.size}_trails_${stamp}.gpx`);
+
+    btn.textContent = origText;
+    btn.disabled = false;
+  });
+}
+
+// 7. Click-to-inspect, toggle multi-select, & single-trail download
 function bindClickHandlers() {
   const interactiveLayerIds = styleLayers.map(l => l.id);
 
@@ -132,6 +285,8 @@ function bindClickHandlers() {
     const trailName = props.name || `${srcCfg.label} Route`;
     const season = props.season_open || 'Check agency status';
     const isUnverifiedOsm = srcId === 'osm_tracks';
+    const key = getFeatureKey(srcId, srcCfg, feature, trailName);
+    const isSelected = selectedTrails.has(key);
 
     const osmWarningHtml = isUnverifiedOsm
       ? `<div style="margin:6px 0;padding:6px 8px;background:#fef3c7;border-left:3px solid #d97706;color:#92400e;font-size:11px;line-height:1.35;">
@@ -147,46 +302,36 @@ function bindClickHandlers() {
       <small>Tier: <code>${tierId}</code></small><br/>
       <small>Season: ${season}</small>
       ${osmWarningHtml}
-      <button class="gpx-btn">Download GPX</button>
+      <button class="toggle-sel-btn gpx-btn" style="background:${isSelected ? '#dc2626' : '#0284c7'};">
+        ${isSelected ? 'Remove from Export' : 'Add to Export'}
+      </button>
+      <button class="gpx-btn single-gpx-btn">Download This Trail GPX</button>
     `;
 
-    container.querySelector('.gpx-btn').addEventListener('click', async () => {
-      let geojsonToExport = { type: 'FeatureCollection', features: [feature] };
-
-      // Fetch unclipped full geometry from ArcGIS REST when configured
-      if (srcCfg.restEndpoint && props[srcCfg.idField] != null) {
-        const queryUrl =
-          `${srcCfg.restEndpoint}/query?where=${encodeURIComponent(`${srcCfg.idField}=${props[srcCfg.idField]}`)}` +
-          `&outFields=*&outSR=4326&f=geojson`;
-        try {
-          const resp = await fetch(queryUrl);
-          if (resp.ok) {
-            const fullData = await resp.json();
-            if (fullData.features?.length) geojsonToExport = fullData;
-          }
-        } catch {
-          console.warn('REST fetch failed; falling back to vector-tile geometry.');
-        }
+    const toggleBtn = container.querySelector('.toggle-sel-btn');
+    toggleBtn.addEventListener('click', () => {
+      if (selectedTrails.has(key)) {
+        selectedTrails.delete(key);
+        toggleBtn.textContent = 'Add to Export';
+        toggleBtn.style.background = '#0284c7';
+      } else {
+        selectedTrails.set(key, { key, srcId, tierId, srcCfg, trailName, feature });
+        toggleBtn.textContent = 'Remove from Export';
+        toggleBtn.style.background = '#dc2626';
       }
+      updateSelectionUI();
+    });
 
+    container.querySelector('.single-gpx-btn').addEventListener('click', async () => {
+      const entry = { key, srcId, tierId, srcCfg, trailName, feature };
+      const resolved = await resolveFullFeatures(entry);
       const prefix = getSourcePrefix(srcId);
       const safeName = trailName
         .replace(new RegExp(`^${prefix}_`, 'i'), '')
         .replace(/[^a-z0-9_-]/gi, '_')
         .replace(/_+/g, '_')
         .replace(/^_|_$/g, '');
-
-      const gpxString = togpx(geojsonToExport, {
-        creator: 'Off-Road Trail Aggregator',
-        featureTitle: (p) => p.name || trailName
-      });
-
-      const blob = new Blob([gpxString], { type: 'application/gpx+xml' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `${prefix}_${safeName}.gpx`;
-      a.click();
-      URL.revokeObjectURL(a.href);
+      downloadGpxFromFeatures(resolved, `${prefix}_${safeName}.gpx`);
     });
 
     new maplibregl.Popup()
@@ -194,5 +339,4 @@ function bindClickHandlers() {
       .setDOMContent(container)
       .addTo(map);
   });
-}
 }
