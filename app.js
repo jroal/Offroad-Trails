@@ -67,6 +67,11 @@ const map = new maplibregl.Map({
 });
 
 map.on('load', () => {
+  // Snapshot the base style before route layers are added, so basemap toggles don't hide them
+  const baseStyleLayers = map.getStyle().layers;
+  basemapLayerIds = baseStyleLayers.filter(l => l.type !== 'symbol').map(l => l.id);
+  const firstSymbolId = baseStyleLayers.find(l => l.type === 'symbol')?.id;
+
   for (const [id, source] of Object.entries(styleSources)) {
     map.addSource(id, source);
   }
@@ -75,9 +80,6 @@ map.on('load', () => {
   }
 
   // Satellite raster goes under the base style's labels; route layers already sit above it
-  const baseStyleLayers = map.getStyle().layers;
-  basemapLayerIds = baseStyleLayers.filter(l => l.type !== 'symbol').map(l => l.id);
-  const firstSymbolId = baseStyleLayers.find(l => l.type === 'symbol')?.id;
   map.addSource('satellite', {
     type: 'raster',
     tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
