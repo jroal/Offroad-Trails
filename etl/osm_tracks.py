@@ -10,6 +10,7 @@ OUT_FILE = Path("etl/out/osm_tracks.geojson")
 # Overpass API endpoints (primary + fallback if rate-limited)
 OVERPASS_URLS = [
     "https://overpass-api.de/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
 ]
 

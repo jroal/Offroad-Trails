@@ -76,33 +76,36 @@ def fetch_paginated_geojson(url: str, bbox: tuple[float, float, float, float]) -
     return features
 
 
-def classify_usfs_road(props: dict) -> str | None:
-    """Map USFS MVUM Road SYMBOL / attributes into canonical vehicle_tier."""
-    symbol = props.get("SYMBOL")
-    # Standard USFS MVUM Road symbols:
-    # 1, 2, 11 = Open to highway-legal vehicles only
-    # 3, 4, 12 = Open to all vehicles (highway-legal & OHV)
-    if symbol in (1, 2, 11, "1", "2", "11"):
-        return "highway_legal"
-    if symbol in (3, 4, 12, "3", "4", "12"):
-        return "all_vehicles"
+def _upper_keys(props: dict) -> dict:
+    """ArcGIS field casing differs across layers; normalize to uppercase keys."""
+    return {str(k).upper(): v for k, v in props.items()}
 
-    # Text fallback if SYMBOL is missing
-    desc = str(props.get("SYMBOL_NAME") or props.get("VEHICLE_TYPE") or "").lower()
+
+def classify_usfs_road(props: dict) -> str | None:
+    """Map USFS MVUM Road symbol text (preferred) or SYMBOL code into vehicle_tier."""
+    p = _upper_keys(props)
+    desc = str(p.get("MVUM_SYMBOL_NAME") or p.get("SYMBOL_NAME") or p.get("VEHICLE_TYPE") or "").lower()
     if "highway legal" in desc or "highway-legal" in desc:
         return "highway_legal"
     if "all vehicle" in desc:
+        return "all_vehicles"
+
+    # Numeric fallback if text is missing
+    symbol = p.get("SYMBOL")
+    if symbol in (1, 2, 11, "1", "2", "11"):
+        return "highway_legal"
+    if symbol in (3, 4, 12, "3", "4", "12"):
         return "all_vehicles"
     return None
 
 
 def classify_usfs_trail(props: dict) -> str | None:
     """Map USFS MVUM Trail attributes into canonical vehicle_tier."""
-    # Check common EDW MVUM Trail boolean/text fields
-    moto = str(props.get("MOTORCYCLE") or "").lower()
-    atv = str(props.get("ATV") or "").lower()
-    four_wd = str(props.get("FOURWD_GT50") or "").lower()
-    desc = str(props.get("SYMBOL_NAME") or props.get("TRAIL_CLASS") or "").lower()
+    p = _upper_keys(props)
+    moto = str(p.get("MOTORCYCLE") or "").lower()
+    atv = str(p.get("ATV") or "").lower()
+    four_wd = str(p.get("FOURWD_GT50INCHES") or p.get("FOURWD_GT50") or "").lower()
+    desc = str(p.get("MVUM_SYMBOL_NAME") or p.get("SYMBOL_NAME") or p.get("TRAIL_CLASS") or "").lower()
 
     if four_wd in ("open", "yes", "y", "true") or "all vehicle" in desc or "high clearance" in desc:
         return "all_vehicles"
@@ -156,8 +159,14 @@ def main() -> None:
         if tier and feat.get("geometry"):
             normalized.append(normalize_feature(feat, tier, "Road"))
 
+    print(f"DEBUG roads symbols={__import__('collections').Counter(str((f.get('properties') or {}).get('mvum_symbol_name')) for f in roads_raw).most_common(20)}")
     print(f"Fetching USFS MVUM Trails for bbox {BBOX}...")
-    for feat in fetch_paginated_geojson(USFS_MVUM_TRAILS_URL, BBOX):
+    trails_raw = fetch_paginated_geojson(USFS_MVUM_TRAILS_URL, BBOX)
+    print(f"DEBUG trails raw={len(trails_raw)}")
+    if trails_raw:
+        print(f"DEBUG trail sample props={trails_raw[0].get('properties')}")
+        print(f"DEBUG trail symbols={__import__('collections').Counter(str((f.get('properties') or {}).get('mvum_symbol_name')) for f in trails_raw).most_common(20)}")
+    for feat in trails_raw:
         tier = classify_usfs_trail(feat.get("properties") or {})
         if tier and feat.get("geometry"):
             normalized.append(normalize_feature(feat, tier, "Trail"))
