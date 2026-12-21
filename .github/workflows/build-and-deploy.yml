@@ -31,6 +31,32 @@ jobs:
           git clone --depth 1 https://github.com/felt/tippecanoe.git
           cd tippecanoe && make -j$(nproc) && sudo make install
 
+      - name: Debug NPS trails
+        run: |
+          python - <<'EOF'
+          import sys, collections
+          sys.path.insert(0, 'etl')
+          import nps_routes as n
+          feats = n.fetch_with_fallback(n.NPS_TRAILS_URLS, n.BBOX)
+          print('raw trails', len(feats))
+          for fld in ['TRLUSE', 'TRLTYPE', 'TRLSURFACE', 'TRLCLASS', 'UNITNAME', 'TRLSTATUS', 'OPENTOPUBLIC']:
+              print(fld, collections.Counter(str(f['properties'].get(fld)) for f in feats).most_common(12))
+          print('unit has mojave', [(f['properties'].get('TRLNAME'), f['properties'].get('UNITNAME')) for f in feats if 'mojave' in str(f['properties'].get('UNITNAME','')).lower()][:20])
+          print('classified', collections.Counter(str(n.classify_nps_trail(f['properties'])) for f in feats))
+          def pts(x, out):
+              if isinstance(x, list) and x and isinstance(x[0], (int, float)):
+                  out.append(x)
+              elif isinstance(x, list):
+                  for y in x: pts(y, out)
+              return out
+          def in_mojave(f):
+              return any(-116.2 <= p[0] <= -115.0 and 34.6 <= p[1] <= 35.8 for p in pts((f.get('geometry') or {}).get('coordinates'), []))
+          m = [f for f in feats if in_mojave(f)]
+          print('mojave trails', len(m))
+          for f in m[:40]:
+              print({k: v for k, v in f['properties'].items() if v not in (None, '')}, '=>', n.classify_nps_trail(f['properties']))
+          EOF
+
       - name: Run ETL adapters (USFS, BLM, USFWS & NPS)
         run: |
           mkdir -p etl/out site/tiles
