@@ -8,10 +8,10 @@ OUT_FILE = Path("etl/out/usfs_mvum.geojson")
 
 # USFS EDW MVUM ArcGIS REST MapServer endpoints
 USFS_MVUM_ROADS_URL = (
-    "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_MVUM_01/MapServer/0/query"
+    "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_MVUM_01/MapServer/1/query"
 )
 USFS_MVUM_TRAILS_URL = (
-    "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_MVUM_01/MapServer/1/query"
+    "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_MVUM_01/MapServer/2/query"
 )
 
 

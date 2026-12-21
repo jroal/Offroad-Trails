@@ -31,9 +31,6 @@ jobs:
           git clone --depth 1 https://github.com/felt/tippecanoe.git
           cd tippecanoe && make -j$(nproc) && sudo make install
 
-      - name: TEMP probe
-        run: python etl/_probe.py
-
       - name: Run ETL adapters (USFS & BLM)
         run: |
           mkdir -p etl/out site/tiles

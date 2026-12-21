@@ -8,7 +8,7 @@ OUT_FILE = Path("etl/out/blm_gtlf.geojson")
 
 # BLM National Ground Transportation Linear Features (/natl/ endpoint)
 BLM_GTLF_URL = (
-    "https://gis.blm.gov/arcgis/rest/services/transportation/BLM_Natl_GTLF/MapServer/0/query"
+    "https://gis.blm.gov/arcgis/rest/services/transportation/BLM_Natl_GTLF_Public_Display/MapServer/0/query"
 )
 
 
